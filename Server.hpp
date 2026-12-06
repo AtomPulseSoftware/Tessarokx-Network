@@ -10,7 +10,7 @@
 #include <openssl/err.h>
 #include <openssl/ssl.h>
 
-class FNetS
+class Server
 {
 public:
 	inline static SSL_CTX *ctx = nullptr;
