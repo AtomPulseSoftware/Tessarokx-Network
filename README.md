@@ -2,7 +2,7 @@
 
 Tessarokx Network is a small C++ header-only wrapper that simplifies TLS client and server connections with OpenSSL.
 
-##Requirements
+## Requirements
 
 - C++ compiler with C++17 support
 - CMake 3.10 or newer
@@ -23,8 +23,7 @@ Include both client and server APIs from the same header:
 ```
 The library uses TLS 1.2 or newer.
 ## TLS client
-`Client::Init()` establishes a verified connection. It requires the server IP,
-port, and CA certificate file:
+`Client::Init()` establishes a verified connection. It requires the server IP, port, and CA certificate file:
 ```cpp
 #include "TNet.hpp"
 int main()
@@ -45,6 +44,7 @@ int main()
 }
 ```
 ### Client API
+
 | Method | Description |
 | --- | --- |
 | `Client::Init(ip, port, caFile)` | Creates and verifies a TLS connection. |
@@ -63,11 +63,9 @@ Client return codes:
 | `6` | Connection host or SSL handle could not be configured. |
 | `7` | Server hostname or IP verification configuration failed. |
 | `8` | TLS connection failed. |
-`Send()` returns `0` on success, `1` for an invalid connection or data pointer,
-and `2` when an SSL write fails.
+`Send()` returns `0` on success, `1` for an invalid connection or data pointer, and `2` when an SSL write fails.
 ## TLS server
-`Server` provides TLS certificate loading, client acceptance, sending, and
-resource cleanup. By default, it looks for `server.crt` and `server.key`:
+`Server` provides TLS certificate loading, client acceptance, sending, and resource cleanup. By default, it looks for `server.crt` and `server.key`:
 ```cpp
 #include <vector>
 #include <openssl/ssl.h>
@@ -89,12 +87,12 @@ int main()
 }
 ```
 ### Server API
+
 | Method | Description |
 | --- | --- |
 | `Server::Init(port, certificate, privateKey)` | Loads a PEM certificate/key pair and starts listening on the port. |
 | `Server::Listen(error)` | Accepts a TLS client and returns its `SSL*`, or `nullptr` on failure. |
 | `Server::Send(ssl, data)` | Sends a null-terminated string to a client. |
 | `Server::Shutdown(clientConnections)` | Shuts down and frees all client connections, then frees the server resources. |
-Keep the `SSL*` values returned by `Listen()` in a collection and pass that
-collection to `Shutdown()` for cleanup. `Listen()` sets `error` to `0` on
-success.
+
+Keep the `SSL*` values returned by `Listen()` in a collection and pass that collection to `Shutdown()` for cleanup. `Listen()` sets `error` to `0` on success.
