@@ -1,48 +1,100 @@
-Tessarokx Network
+# Tessarokx Network
 
-A small library that make the work with OpenSSL easier.
+Tessarokx Network is a small C++ header-only wrapper that simplifies TLS client and server connections with OpenSSL.
 
-Instructions:
-	Use the CMake and add "find_package(OpenSSL REQUIRED) target_link_libraries(your_project_name PRIVATE OpenSSL::SSL OpenSSL::Crypto)"
-	To make server, use Server.hpp
-		To init, use Server::Init();
-		To handle client, use thread and Server::HandleClient(client_ssl);
-		To listen to income connection, use thread and Server::Listen(clients_vector, error_code, running);
-		To send a client a message, use Server::Send(client_ssl, message);
-	To connect to the server, use Client.hpp
-		To init, use Client::Init();
-		To recieve, use thread and Client::Recieve(buffer, buffer_size);
-		To send, use Client::Send(message);
+##Requirements
 
-Browser JavaScript can connect to a TLS server using the optional `WebSocket.hpp`
-header. It only adds the WebSocket text bridge; the core server API stays unchanged.
+- C++ compiler with C++17 support
+- CMake 3.10 or newer
+- OpenSSL development libraries
+## CMake
+Add OpenSSL and `TNet.hpp` to your project:
+```cmake
+find_package(OpenSSL REQUIRED)
+add_executable(your_project_name main.cpp)
+target_include_directories(your_project_name PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(your_project_name PRIVATE OpenSSL::SSL OpenSSL::Crypto)
+```
+## Header
+Include both client and server APIs from the same header:
 
+``` cpp
+#include "TNet.hpp"
+```
+The library uses TLS 1.2 or newer.
+## TLS client
+`Client::Init()` establishes a verified connection. It requires the server IP,
+port, and CA certificate file:
 ```cpp
-#include "Server.hpp"
-#include "WebSocket.hpp"
-
-// Initialize TNetS with your TLS certificate, then accept a client:
-int error = 0;
-SSL *client = TNetS::Listen(error);
-if (client && Web::Accept(client) == 0)
+#include "TNet.hpp"
+int main()
 {
-	std::string text;
-	while (Web::ReceiveText(client, text) == 0)
-	{
-		// Pass `text` to Axiom and send its reply:
-		Web::SendText(client, "Axiom response");
-	}
-}
-if (client)
-{
-	SSL_shutdown(client);
-	SSL_free(client);
+    if (Client::Init("127.0.0.1", "4433", "ca.crt") != 0)
+        return 1;
+    if (Client::Send("Hello from the client") != 0)
+    {
+        Client::Shutdown();
+        return 1;
+    }
+    char buffer[4096];
+    const int received = Client::Receive(buffer, sizeof(buffer));
+    if (received > 0)
+        // buffer contains received bytes
+    Client::Shutdown();
+    return 0;
 }
 ```
-
-Connect from the Axiom page with `new WebSocket("wss://your-domain.example:PORT")`.
-The browser sends text messages; `ReceiveText` returns `0` for a message, `1`
-when the client closes, and `-1` on a protocol or I/O error. Incoming messages
-are limited to 1 MiB by default. Use `wss://` and a certificate trusted by the
-browser when the website is served over HTTPS.
-		
+### Client API
+| Method | Description |
+| --- | --- |
+| `Client::Init(ip, port, caFile)` | Creates and verifies a TLS connection. |
+| `Client::Send(data)` | Sends a null-terminated string. |
+| `Client::Receive(buffer, bufferSize)` | Reads bytes into a buffer and returns the byte count, `0` at close, or `-1` on error. |
+| `Client::Shutdown()` | Frees the client connection and SSL context. |
+Client return codes:
+| `Init()` result | Meaning |
+| --- | --- |
+| `0` | Connected successfully. |
+| `1` | Missing IP, port, or CA file. |
+| `2` | SSL context could not be created. |
+| `3` | TLS minimum-version configuration failed. |
+| `4` | CA certificate could not be loaded. |
+| `5` | Client BIO could not be created. |
+| `6` | Connection host or SSL handle could not be configured. |
+| `7` | Server hostname or IP verification configuration failed. |
+| `8` | TLS connection failed. |
+`Send()` returns `0` on success, `1` for an invalid connection or data pointer,
+and `2` when an SSL write fails.
+## TLS server
+`Server` provides TLS certificate loading, client acceptance, sending, and
+resource cleanup. By default, it looks for `server.crt` and `server.key`:
+```cpp
+#include <vector>
+#include <openssl/ssl.h>
+#include "TNet.hpp"
+int main()
+{
+    if (Server::Init("4433", "server.crt", "server.key") != 0)
+        return 1;
+    std::vector<SSL *> clients;
+    int error = 0;
+    SSL *client = Server::Listen(error);
+    if (client)
+    {
+        clients.push_back(client);
+        Server::Send(client, "Hello from the server");
+    }
+    Server::Shutdown(clients);
+    return 0;
+}
+```
+### Server API
+| Method | Description |
+| --- | --- |
+| `Server::Init(port, certificate, privateKey)` | Loads a PEM certificate/key pair and starts listening on the port. |
+| `Server::Listen(error)` | Accepts a TLS client and returns its `SSL*`, or `nullptr` on failure. |
+| `Server::Send(ssl, data)` | Sends a null-terminated string to a client. |
+| `Server::Shutdown(clientConnections)` | Shuts down and frees all client connections, then frees the server resources. |
+Keep the `SSL*` values returned by `Listen()` in a collection and pass that
+collection to `Shutdown()` for cleanup. `Listen()` sets `error` to `0` on
+success.
